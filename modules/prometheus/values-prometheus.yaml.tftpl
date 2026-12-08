@@ -35,6 +35,11 @@ kubeApiServer:
       - action: drop
         sourceLabels: [__name__]
         regex: (etcd_request_duration_seconds|apiserver_request_body_size_bytes|apiserver_response_sizes|apiserver_watch_list_duration_seconds|apiserver_watch_cache_read_wait_seconds|apiserver_watch_events_sizes)_bucket
+      # Keep-listesi: yalnız alarm/kayıt kurallarının (kube-apiserver burn-rate, availability, sertifika, aggregator,
+      # KubeClientErrors) kullandığı metrikler kalır (~31k → ~birkaç bin seri). Grafana apiserver panolarının bir kısmı boşalır.
+      - action: keep
+        sourceLabels: [__name__]
+        regex: (aggregator_unavailable_apiservice|aggregator_unavailable_apiservice_total|apiserver_client_certificate_expiration_seconds_(bucket|count)|apiserver_request_sli_duration_seconds_(bucket|count)|apiserver_request_terminations_total|apiserver_request_total|rest_client_requests_total)
 
 defaultRules:
   create: true
