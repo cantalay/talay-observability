@@ -45,6 +45,14 @@ config:
         - key: k8s.cluster.name
           value: talay
           action: upsert
+    # vitafinder-worker'ın HTTP istemci histogramı server.address (~65 değer) ile ~5k seri üretiyordu; hiçbir alarm/pano
+    # kullanmıyor. Hedef ayrımı atılıp yöntem/durum/hata türüne göre toplanır.
+    transform/cardinality:
+      error_mode: ignore
+      metric_statements:
+        - context: metric
+          statements:
+            - aggregate_on_attributes("sum", ["http.request.method", "http.response.status_code", "error.type"]) where metric.name == "http.client.request.duration" and resource.attributes["service.name"] == "vitafinder-worker"
     batch:
       send_batch_size: 1024
       timeout: 5s
@@ -57,10 +65,15 @@ config:
       endpoint: http://loki-gateway.monitoring.svc.cluster.local/otlp
       tls:
         insecure: true
-    prometheus:
-      endpoint: 0.0.0.0:8889
+    # Uygulama metrikleri Prometheus'a doğrudan yazılır (remote write alıcısı açık); collector seri durumunu bellekte
+    # tutmaz. Ekzemplarlar da gönderilir. Kendi telemetrisi (8888, job=otel-collector) ServiceMonitor ile kazınır.
+    prometheusremotewrite:
+      endpoint: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090/api/v1/write
+      send_metadata: true
       resource_to_telemetry_conversion:
         enabled: true
+      target_info:
+        enabled: false
   service:
     telemetry:
       metrics:
@@ -77,8 +90,8 @@ config:
         exporters: [otlp/tempo]
       metrics:
         receivers: [otlp]
-        processors: [memory_limiter, k8sattributes, resource, batch]
-        exporters: [prometheus]
+        processors: [memory_limiter, k8sattributes, resource, transform/cardinality, batch]
+        exporters: [prometheusremotewrite]
       logs:
         receivers: [otlp]
         processors: [memory_limiter, k8sattributes, resource, batch]
@@ -91,26 +104,19 @@ ports:
     enabled: true
   metrics:
     enabled: true
-  prometheus:
-    enabled: true
-    containerPort: 8889
-    servicePort: 8889
-    protocol: TCP
 
 serviceMonitor:
   enabled: true
   metricsEndpoints:
     - port: metrics
       interval: 30s
-    - port: prometheus
-      interval: 30s
 
 resources:
   requests:
     cpu: 25m
-    memory: 256Mi
+    memory: 192Mi
   limits:
-    memory: 768Mi
+    memory: 384Mi
 
 priorityClassName: talay-platform-critical
 podDisruptionBudget:
