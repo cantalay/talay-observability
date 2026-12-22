@@ -16,6 +16,9 @@ tela-admin            https://admin.tela.cantalay.com/
 tela-api              https://api.tela.cantalay.com/actuator/health
 todogi-web            https://todogi.singlestranger.com/
 todogi-api            https://api.singlestranger.com/api/health
+bscoach-web           https://bscoach.net/
+bscoach-api           https://api.bscoach.net/health/ready
+bscoach-admin         https://admin.bscoach.net/
 keycloak              https://auth.cantalay.com/realms/master
 vault                 https://vault.cantalay.com/v1/sys/health
 grafana               https://grafana.cantalay.com/api/health
